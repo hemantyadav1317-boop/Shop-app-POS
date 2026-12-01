@@ -22,12 +22,15 @@ import 'package:shop_pos/providers/customer_provider.dart';
 import 'package:shop_pos/providers/locale_provider.dart';
 import 'package:shop_pos/providers/product_provider.dart';
 import 'package:shop_pos/providers/shop_provider.dart';
+import 'package:shop_pos/providers/weighing_scale_provider.dart';
 import 'package:shop_pos/screens/bills/bills_screen.dart';
 import 'package:shop_pos/screens/customers/customers_screen.dart';
 import 'package:shop_pos/screens/inventory/add_edit_product_screen.dart';
 import 'package:shop_pos/screens/inventory/inventory_screen.dart';
+import 'package:shop_pos/screens/pos/widgets/all_categories_sheet.dart';
 import 'package:shop_pos/screens/pos/widgets/bill_receipt_card.dart';
 import 'package:shop_pos/screens/pos/widgets/payment_dialog.dart';
+import 'package:shop_pos/screens/pos/widgets/product_grid.dart';
 import 'package:shop_pos/screens/settings/feature_settings_screen.dart';
 import 'package:shop_pos/screens/settings/settings_screen.dart';
 
@@ -1359,6 +1362,187 @@ void main() {
       expect(dbAfter.last.id, 'old-sale-1');
 
       await LocalDbService.instance.closeForTest();
+    });
+
+    testWidgets('ProductGrid keeps MORE button fixed on right and opens responsive AllCategoriesSheet with search & filtering', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 760));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      SharedPreferences.setMockInitialValues({});
+      await LocalDbService.instance.closeForTest(disable: true);
+
+      final prodProv = ProductProvider();
+      prodProv.replaceProductsLocal([
+        Product(
+          id: 'c1',
+          shopId: 'demo-shop-101',
+          name: 'Red Tomato',
+          category: 'VEGETABLES',
+          unit: 'kg',
+          price: 40,
+          stock: 10,
+        ),
+        Product(
+          id: 'c2',
+          shopId: 'demo-shop-101',
+          name: 'Fresh Apple',
+          category: 'FRUITS',
+          unit: 'kg',
+          price: 120,
+          stock: 8,
+        ),
+        Product(
+          id: 'c3',
+          shopId: 'demo-shop-101',
+          name: 'Paneer Pack',
+          category: 'DAIRY',
+          unit: 'pc',
+          price: 90,
+          stock: 5,
+        ),
+        Product(
+          id: 'c4',
+          shopId: 'demo-shop-101',
+          name: 'Almonds 250g',
+          category: 'SUPER EXTRA LONG ORGANIC DRY FRUITS',
+          unit: 'pc',
+          price: 250,
+          stock: 4,
+        ),
+      ]);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => ShopProvider()),
+            ChangeNotifierProvider<ProductProvider>.value(value: prodProv),
+            ChangeNotifierProvider(create: (_) => CartProvider()),
+            ChangeNotifierProvider(create: (_) => WeighingScaleProvider()),
+            ChangeNotifierProvider(create: (_) => LocaleProvider()),
+          ],
+          child: const MaterialApp(
+            home: Scaffold(body: ProductGrid()),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(tester.takeException(), isNull);
+      final moreFinder = find.byKey(const Key('category_more_button'));
+      expect(moreFinder, findsOneWidget);
+      final morePosBefore = tester.getTopLeft(moreFinder);
+
+      // Scroll horizontal category list left; MORE button stays fixed at exact position
+      await tester.drag(find.byType(ListView).first, const Offset(-180, 0));
+      await tester.pump(const Duration(milliseconds: 350));
+      final morePosAfter = tester.getTopLeft(moreFinder);
+      expect(morePosAfter, morePosBefore);
+
+      // Tap MORE to open All Categories Bottom Sheet
+      await tester.tap(moreFinder);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.byType(AllCategoriesSheet), findsOneWidget);
+      expect(find.text('All Categories'), findsOneWidget);
+      expect(find.text('Select a category to view products.'), findsOneWidget);
+
+      // Mobile 360px grid should have 3 columns
+      final mobileGrid = tester.widget<GridView>(find.byType(GridView));
+      final mobileDelegate =
+          mobileGrid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(mobileDelegate.crossAxisCount, 3);
+
+      // Case-insensitive real-time search (matches raw English OR localized Hindi label)
+      final expectedDairyLabel = Product.localizeCategory('DAIRY', 'hi');
+      final expectedPaneerLabel = prodProv.products[2].localizedName('hi');
+      final expectedTomatoLabel = prodProv.products[0].localizedName('hi');
+      final searchField = find.byKey(const Key('category_sheet_search_field'));
+      await tester.enterText(searchField, 'dairy');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(
+        find.descendant(
+          of: find.byType(AllCategoriesSheet),
+          matching: find.text(Product.localizeCategory('VEGETABLES', 'hi')),
+        ),
+        findsNothing,
+      );
+      expect(
+        find.descendant(
+          of: find.byType(AllCategoriesSheet),
+          matching: find.text(expectedDairyLabel),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.enterText(searchField, 'nonexistent_xyz');
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('No categories found for "nonexistent_xyz"'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('clear_category_search_button')));
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // Select DAIRY from bottom sheet -> sheet closes and products filter to Paneer Pack only
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AllCategoriesSheet),
+          matching: find.text(expectedDairyLabel),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(find.byType(AllCategoriesSheet), findsNothing);
+      expect(prodProv.selectedCategory, 'DAIRY');
+      expect(find.text(expectedPaneerLabel), findsOneWidget);
+      expect(find.text(expectedTomatoLabel), findsNothing);
+
+      // Selecting 'All' restores all 4 products
+      prodProv.selectCategory('All');
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 250));
+      expect(find.text(expectedTomatoLabel), findsOneWidget);
+      expect(find.text(expectedPaneerLabel), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('AllCategoriesSheet renders 4 columns in Dark Mode on 800px Tablet without overflow', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(800, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      SharedPreferences.setMockInitialValues({});
+      await LocalDbService.instance.closeForTest(disable: true);
+
+      final prodProv = ProductProvider();
+      prodProv.replaceProductsLocal([
+        Product(id: 't1', shopId: 'demo-shop-101', name: 'Item 1', category: 'FRUITS', unit: 'kg', price: 50),
+        Product(id: 't2', shopId: 'demo-shop-101', name: 'Item 2', category: 'VEGETABLES', unit: 'kg', price: 40),
+        Product(id: 't3', shopId: 'demo-shop-101', name: 'Item 3', category: 'DAIRY', unit: 'pc', price: 60),
+        Product(id: 't4', shopId: 'demo-shop-101', name: 'Item 4', category: 'SNACKS', unit: 'pc', price: 20),
+      ]);
+
+      await tester.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider(create: (_) => ShopProvider()),
+            ChangeNotifierProvider<ProductProvider>.value(value: prodProv),
+            ChangeNotifierProvider(create: (_) => LocaleProvider()),
+          ],
+          child: MaterialApp(
+            theme: ThemeData.dark(),
+            home: const Scaffold(body: AllCategoriesSheet()),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 350));
+
+      expect(tester.takeException(), isNull);
+      final tabletGrid = tester.widget<GridView>(find.byType(GridView));
+      final tabletDelegate =
+          tabletGrid.gridDelegate as SliverGridDelegateWithFixedCrossAxisCount;
+      expect(tabletDelegate.crossAxisCount, greaterThanOrEqualTo(4));
     });
   });
 }

@@ -10,6 +10,7 @@ import '../../../../providers/shop_provider.dart';
 import '../../../../providers/weighing_scale_provider.dart';
 import '../../../../providers/locale_provider.dart';
 import 'package:shop_pos/screens/widgets/product_image_view.dart';
+import 'all_categories_sheet.dart';
 import 'qty_rate_dialog.dart';
 
 class _StickyCategoryHeaderDelegate extends SliverPersistentHeaderDelegate {
@@ -56,17 +57,52 @@ class ProductGrid extends StatefulWidget {
 
 class _ProductGridState extends State<ProductGrid> {
   late TextEditingController _searchCtrl;
+  late ScrollController _categoryScrollCtrl;
 
   @override
   void initState() {
     super.initState();
     _searchCtrl = TextEditingController();
+    _categoryScrollCtrl = ScrollController();
   }
 
   @override
   void dispose() {
     _searchCtrl.dispose();
+    _categoryScrollCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _openAllCategoriesSheet(
+    BuildContext context,
+    List<String> categories,
+  ) async {
+    SoundService.instance.playButtonClick();
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => const AllCategoriesSheet(),
+    );
+    if (selected != null && mounted) {
+      _scrollCategoryRowTo(categories, selected);
+    }
+  }
+
+  void _scrollCategoryRowTo(List<String> categories, String selected) {
+    if (!_categoryScrollCtrl.hasClients || categories.length <= 1) return;
+    final idx = categories.indexOf(selected);
+    if (idx == -1) return;
+    final maxScroll = _categoryScrollCtrl.position.maxScrollExtent;
+    if (maxScroll <= 0) return;
+    final target = (maxScroll * (idx / (categories.length - 1)))
+        .clamp(0.0, maxScroll);
+    _categoryScrollCtrl.animateTo(
+      target,
+      duration: const Duration(milliseconds: 260),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _showQuickSellDialog(BuildContext context) {
@@ -317,7 +353,7 @@ class _ProductGridState extends State<ProductGrid> {
           ),
         ),
 
-        // 2. FIXED / STICKY Compact Category Bar (Pinned while scrolling products - Sleek & Space-Efficient)
+        // 2. FIXED / STICKY Compact Category Bar (Horizontal Scrollable Chips + Fixed Right MORE Button)
         SliverPersistentHeader(
           pinned: true,
           delegate: _StickyCategoryHeaderDelegate(
@@ -325,89 +361,175 @@ class _ProductGridState extends State<ProductGrid> {
             backgroundColor: isDark ? const Color(0xFF0F172A) : Theme.of(context).scaffoldBackgroundColor,
             child: SizedBox(
               height: isMobile ? 38.0 : 44.0,
-              child: ListView.separated(
-                padding: EdgeInsets.symmetric(horizontal: isMobile ? 10 : 14, vertical: isMobile ? 3 : 4),
-                scrollDirection: Axis.horizontal,
-                itemCount: productProvider.categories.length,
-                separatorBuilder: (_, _) => SizedBox(width: isMobile ? 6 : 8),
-                itemBuilder: (context, i) {
-                  final cat = productProvider.categories[i];
-                  final isSelected = productProvider.selectedCategory == cat;
-                  final count = productProvider.getProductCountForCategory(cat);
-
-                  return InkWell(
-                    onTap: () {
-                      SoundService.instance.playButtonClick();
-                      productProvider.selectCategory(cat);
-                    },
-                    borderRadius: BorderRadius.circular(20),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: EdgeInsets.symmetric(horizontal: isMobile ? 11 : 15, vertical: isMobile ? 4 : 5),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: isSelected
-                            ? const Color(0xFF00875A)
-                            : (isDark ? const Color(0xFF1E293B) : Colors.white),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                          color: isSelected
-                              ? const Color(0xFF00875A)
-                              : (isDark ? Colors.white24 : Colors.grey.shade300),
-                          width: isSelected ? 1.5 : 1.0,
+              child: Padding(
+                padding: EdgeInsets.only(right: isMobile ? 8 : 12),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ListView.separated(
+                        controller: _categoryScrollCtrl,
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
                         ),
-                        boxShadow: [
-                          if (isSelected)
-                            BoxShadow(
-                              color: const Color(0xFF00875A).withValues(alpha: 0.25),
-                              blurRadius: 4,
-                              offset: const Offset(0, 1.5),
-                            )
-                          else
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.03),
-                              blurRadius: 1,
-                              offset: const Offset(0, 1),
-                            ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            Product.localizeCategory(cat, localeCode),
-                            style: TextStyle(
-                              fontSize: isMobile ? 12.5 : 14.5,
-                              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
-                              color: isSelected ? Colors.white : (isDark ? Colors.white : const Color(0xFF1E293B)),
-                              letterSpacing: 0.2,
-                            ),
-                          ),
-                          const SizedBox(width: 5),
-                          Container(
-                            padding: EdgeInsets.symmetric(horizontal: isMobile ? 6 : 8, vertical: isMobile ? 1.5 : 2.5),
-                            decoration: BoxDecoration(
-                              color: isSelected
-                                  ? Colors.white.withValues(alpha: 0.25)
-                                  : (isDark ? Colors.white.withValues(alpha: 0.1) : Colors.grey.shade200),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '$count',
-                              style: TextStyle(
-                                fontSize: isMobile ? 10.5 : 12.0,
-                                fontWeight: FontWeight.w700,
+                        padding: EdgeInsets.fromLTRB(
+                          isMobile ? 10 : 14,
+                          isMobile ? 3 : 4,
+                          6,
+                          isMobile ? 3 : 4,
+                        ),
+                        scrollDirection: Axis.horizontal,
+                        itemCount: productProvider.categories.length,
+                        separatorBuilder: (_, _) => SizedBox(width: isMobile ? 6 : 8),
+                        itemBuilder: (context, i) {
+                          final cat = productProvider.categories[i];
+                          final isSelected = productProvider.selectedCategory == cat;
+                          final count = productProvider.getProductCountForCategory(cat);
+
+                          return InkWell(
+                            onTap: () {
+                              SoundService.instance.playButtonClick();
+                              productProvider.selectCategory(cat);
+                            },
+                            borderRadius: BorderRadius.circular(20),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 180),
+                              padding: EdgeInsets.symmetric(
+                                horizontal: isMobile ? 11 : 15,
+                                vertical: isMobile ? 4 : 5,
+                              ),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
                                 color: isSelected
-                                    ? Colors.white
-                                    : (isDark ? Colors.white70 : Colors.grey.shade800),
+                                    ? const Color(0xFF00875A)
+                                    : (isDark ? const Color(0xFF1E293B) : Colors.white),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: isSelected
+                                      ? const Color(0xFF00875A)
+                                      : (isDark ? Colors.white24 : Colors.grey.shade300),
+                                  width: isSelected ? 1.5 : 1.0,
+                                ),
+                                boxShadow: [
+                                  if (isSelected)
+                                    BoxShadow(
+                                      color: const Color(0xFF00875A).withValues(alpha: 0.25),
+                                      blurRadius: 4,
+                                      offset: const Offset(0, 1.5),
+                                    )
+                                  else
+                                    BoxShadow(
+                                      color: Colors.black.withValues(alpha: 0.03),
+                                      blurRadius: 1,
+                                      offset: const Offset(0, 1),
+                                    ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: isMobile ? 130 : 180,
+                                    ),
+                                    child: Text(
+                                      Product.localizeCategory(cat, localeCode),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: isMobile ? 12.5 : 14.5,
+                                        fontWeight: isSelected ? FontWeight.w700 : FontWeight.w600,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : (isDark ? Colors.white : const Color(0xFF1E293B)),
+                                        letterSpacing: 0.2,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: isMobile ? 6 : 8,
+                                      vertical: isMobile ? 1.5 : 2.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: isSelected
+                                          ? Colors.white.withValues(alpha: 0.25)
+                                          : (isDark
+                                              ? Colors.white.withValues(alpha: 0.1)
+                                              : Colors.grey.shade200),
+                                      borderRadius: BorderRadius.circular(10),
+                                    ),
+                                    child: Text(
+                                      '$count',
+                                      style: TextStyle(
+                                        fontSize: isMobile ? 10.5 : 12.0,
+                                        fontWeight: FontWeight.w700,
+                                        color: isSelected
+                                            ? Colors.white
+                                            : (isDark ? Colors.white70 : Colors.grey.shade800),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
                     ),
-                  );
-                },
+                    const SizedBox(width: 6),
+                    Container(
+                      width: 1,
+                      height: isMobile ? 20 : 24,
+                      color: isDark ? Colors.white12 : Colors.grey.shade300,
+                    ),
+                    const SizedBox(width: 6),
+                    Tooltip(
+                      message: 'All Categories',
+                      child: Material(
+                        color: const Color(0xFF00875A),
+                        borderRadius: BorderRadius.circular(20),
+                        elevation: 1,
+                        shadowColor: const Color(0xFF00875A).withValues(alpha: 0.35),
+                        child: InkWell(
+                          key: const Key('category_more_button'),
+                          onTap: () => _openAllCategoriesSheet(
+                            context,
+                            productProvider.categories,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          child: Container(
+                            height: isMobile ? 30 : 34,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: isMobile ? 10 : 13,
+                            ),
+                            alignment: Alignment.center,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  Icons.grid_view_rounded,
+                                  size: isMobile ? 14 : 16,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'MORE',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: isMobile ? 11 : 12.5,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 0.4,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

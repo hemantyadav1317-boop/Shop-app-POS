@@ -12,17 +12,17 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('🚀 v1.7.14 Release & Features Verification', () {
+  group('🚀 v1.7.15 Release & Features Verification', () {
     test('UpdateService has correct release version constant', () {
-      expect(UpdateService.currentVersion, '1.7.14');
+      expect(UpdateService.currentVersion, '1.7.15');
     });
 
     test('Semantic version comparison behaves accurately', () {
-      expect(UpdateService.isNewerVersion('1.7.14', '1.7.13'), isFalse);
-      expect(UpdateService.isNewerVersion('1.7.14', '1.7.14'), isFalse);
-      expect(UpdateService.isNewerVersion('1.7.14', '1.7.15'), isTrue);
-      expect(UpdateService.isNewerVersion('1.7.14', 'v1.7.14'), isFalse);
-      expect(UpdateService.isNewerVersion('1.7.14', 'v1.7.15'), isTrue);
+      expect(UpdateService.isNewerVersion('1.7.15', '1.7.14'), isFalse);
+      expect(UpdateService.isNewerVersion('1.7.15', '1.7.15'), isFalse);
+      expect(UpdateService.isNewerVersion('1.7.15', '1.7.16'), isTrue);
+      expect(UpdateService.isNewerVersion('1.7.15', 'v1.7.15'), isFalse);
+      expect(UpdateService.isNewerVersion('1.7.15', 'v1.7.16'), isTrue);
     });
 
     test('ContactService cleans Indian phone numbers correctly', () {
