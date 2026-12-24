@@ -12,9 +12,13 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  group('🚀 v1.7.15 Release & Features Verification', () {
-    test('UpdateService has correct release version constant', () {
-      expect(UpdateService.currentVersion, '1.7.15');
+  group('🚀 Release Version & Features Verification', () {
+    test('UpdateService.currentVersion always matches pubspec.yaml version', () {
+      final pubspec = File('pubspec.yaml').readAsStringSync();
+      final match = RegExp(r'^version:\s*([0-9]+\.[0-9]+\.[0-9]+)', multiLine: true)
+          .firstMatch(pubspec);
+      expect(match, isNotNull);
+      expect(UpdateService.currentVersion, match!.group(1));
     });
 
     test('Semantic version comparison behaves accurately', () {
