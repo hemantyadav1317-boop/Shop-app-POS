@@ -178,6 +178,8 @@ class _QtyRateDialogState extends State<QtyRateDialog> {
       qty: _qty,
       imageUrl: widget.product.imageUrl,
       icon: widget.product.icon,
+      discountType: widget.product.hasDiscount ? widget.product.discountType : null,
+      discountValue: widget.product.hasDiscount ? widget.product.discountValue : 0.0,
     ));
     Navigator.pop(context);
   }

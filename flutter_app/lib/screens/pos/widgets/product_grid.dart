@@ -674,6 +674,8 @@ class _ProductGridState extends State<ProductGrid> {
                 qty: itemWeight,
                 imageUrl: product.imageUrl,
                 icon: product.icon,
+                discountType: product.hasDiscount ? product.discountType : null,
+                discountValue: product.hasDiscount ? product.discountValue : 0.0,
               ));
               SoundService.instance.playProductAdd();
               ScaffoldMessenger.of(context).hideCurrentSnackBar();
@@ -747,6 +749,34 @@ class _ProductGridState extends State<ProductGrid> {
                         ),
                       ),
                     ),
+
+                    // Product Scheme / Discount Badge (e.g. 10% OFF)
+                    if (product.hasDiscount)
+                      Positioned(
+                        top: 4,
+                        left: 4,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEA580C),
+                            borderRadius: BorderRadius.circular(6),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                blurRadius: 3,
+                              ),
+                            ],
+                          ),
+                          child: Text(
+                            product.discountBadgeText,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 8.5,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
 
                     // In-Cart Indicator Badge (if already added to current bill)
                     if (inCartQty > 0)

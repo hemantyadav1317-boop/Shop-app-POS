@@ -479,118 +479,139 @@ class _PosScreenState extends State<PosScreen> {
       );
     }
 
+    final showCartBar = cart.lines.isNotEmpty || cart.isEditingBill;
+
+    // Quick Sale tab: place cart bar below keypad in a Column so bottom buttons
+    // (0, 00, ., Add Item) are never covered on mobile screens.
+    if (_activeTab == 1) {
+      return Column(
+        children: [
+          Expanded(child: activeView),
+          if (showCartBar)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+              child: _buildMobileCartBar(context, cart),
+            ),
+        ],
+      );
+    }
+
     return Stack(
       children: [
         activeView,
 
         // Floating Cart Bar for Mobile
-        if (cart.lines.isNotEmpty || cart.isEditingBill)
+        if (showCartBar)
           Positioned(
             left: 14,
             right: 14,
             bottom: 12,
-            child: InkWell(
-              onTap: () {
-                SoundService.instance.playButtonClick();
-                _showCartSheet(context);
-              },
-              borderRadius: BorderRadius.circular(30),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF0F172A),
-                  borderRadius: BorderRadius.circular(30),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.3),
-                      blurRadius: 14,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                  border: Border.all(
-                    color: (cart.isEditingBill
-                            ? Colors.amber
-                            : const Color(0xFF00875A))
-                        .withValues(alpha: 0.65),
-                    width: 1.4,
-                  ),
-                ),
-                child: Row(
+            child: _buildMobileCartBar(context, cart),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildMobileCartBar(BuildContext context, CartProvider cart) {
+    return InkWell(
+      onTap: () {
+        SoundService.instance.playButtonClick();
+        _showCartSheet(context);
+      },
+      borderRadius: BorderRadius.circular(30),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+        decoration: BoxDecoration(
+          color: const Color(0xFF0F172A),
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.3),
+              blurRadius: 14,
+              offset: const Offset(0, 5),
+            ),
+          ],
+          border: Border.all(
+            color: (cart.isEditingBill
+                    ? Colors.amber
+                    : const Color(0xFF00875A))
+                .withValues(alpha: 0.65),
+            width: 1.4,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              cart.isEditingBill
+                  ? Icons.edit_note_rounded
+                  : Icons.shopping_cart_outlined,
+              color: cart.isEditingBill
+                  ? Colors.amber.shade300
+                  : const Color(0xFF4ADE80),
+              size: 20,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: RichText(
+                text: TextSpan(
                   children: [
-                    Icon(
-                      cart.isEditingBill
-                          ? Icons.edit_note_rounded
-                          : Icons.shopping_cart_outlined,
-                      color: cart.isEditingBill
-                          ? Colors.amber.shade300
-                          : const Color(0xFF4ADE80),
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: RichText(
-                        text: TextSpan(
-                          children: [
-                            if (cart.isEditingBill)
-                              TextSpan(
-                                text: 'Edit #${cart.editingSale!.billNo} · ',
-                                style: TextStyle(
-                                  color: Colors.amber.shade300,
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            TextSpan(
-                              text: '${cart.itemCount} Items  |  ',
-                              style: const TextStyle(
-                                color: Colors.white70,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            TextSpan(
-                              text: CurrencyFormatter.format(cart.total),
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    ElevatedButton.icon(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: cart.isEditingBill
-                            ? Colors.amber.shade700
-                            : const Color(0xFF00875A),
-                        foregroundColor: Colors.white,
-                        elevation: 0,
-                        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                      ),
-                      icon: Text(
-                        cart.isEditingBill ? 'अपडेट बिल' : 'बिल बनाएं',
-                        style: const TextStyle(
+                    if (cart.isEditingBill)
+                      TextSpan(
+                        text: 'Edit #${cart.editingSale!.billNo} · ',
+                        style: TextStyle(
+                          color: Colors.amber.shade300,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.bold,
-                          fontSize: 12,
                         ),
                       ),
-                      label: const Icon(Icons.arrow_forward_rounded, size: 15),
-                      onPressed: () {
-                        SoundService.instance.playButtonClick();
-                        _showCartSheet(context);
-                      },
+                    TextSpan(
+                      text: '${cart.itemCount} Items  |  ',
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                    TextSpan(
+                      text: CurrencyFormatter.format(cart.total),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
-      ],
+            ElevatedButton.icon(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: cart.isEditingBill
+                    ? Colors.amber.shade700
+                    : const Color(0xFF00875A),
+                foregroundColor: Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(22),
+                ),
+              ),
+              icon: Text(
+                cart.isEditingBill ? 'अपडेट बिल' : 'बिल बनाएं',
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  fontSize: 12,
+                ),
+              ),
+              label: const Icon(Icons.arrow_forward_rounded, size: 15),
+              onPressed: () {
+                SoundService.instance.playButtonClick();
+                _showCartSheet(context);
+              },
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1072,7 +1093,7 @@ class _PosScreenState extends State<PosScreen> {
                 separatorBuilder: (_, __) => const SizedBox(height: 8),
                 itemBuilder: (context, i) {
                   final saved = cart.savedCarts[i];
-                  final total = saved.items.fold(0.0, (sum, it) => sum + it.total) - saved.discount;
+                  final total = saved.total;
 
                   return Card(
                     elevation: 1,

@@ -31,9 +31,10 @@ class SavedCart {
     this.createdAt,
   });
 
-  double get subtotal => items.fold(0.0, (sum, item) => sum + item.total);
+  double get subtotal => items.fold(0.0, (sum, item) => sum + item.grossTotal);
+  double get itemDiscountTotal => items.fold(0.0, (sum, item) => sum + item.discountAmount);
   double get total {
-    final t = subtotal - discount;
+    final t = subtotal - itemDiscountTotal - discount;
     return t > 0 ? t : 0.0;
   }
 
@@ -112,10 +113,18 @@ class CartProvider extends ChangeNotifier {
 
   double get totalQty => _lines.fold(0.0, (sum, item) => sum + item.qty);
 
-  double get subtotal => _lines.fold(0.0, (sum, item) => sum + item.total);
+  /// Gross subtotal (before item & bill discounts).
+  double get subtotal => _lines.fold(0.0, (sum, item) => sum + item.grossTotal);
+
+  /// Sum of per-item discounts.
+  double get itemDiscountTotal =>
+      _lines.fold(0.0, (sum, item) => sum + item.discountAmount);
+
+  /// Combined discount (per-item discounts + extra bill-level discount).
+  double get totalDiscount => itemDiscountTotal + _discount;
 
   double get total {
-    final t = subtotal - _discount;
+    final t = subtotal - itemDiscountTotal - _discount;
     return t > 0 ? t : 0.0;
   }
 
@@ -130,6 +139,9 @@ class CartProvider extends ChangeNotifier {
       _lines[index] = existing.copyWith(
         qty: item.qty,
         price: item.price,
+        discountType: item.discountType,
+        discountValue: item.discountValue,
+        clearDiscount: item.discountValue <= 0 && item.discountType == null,
       );
     } else {
       _lines.add(item);
@@ -144,9 +156,15 @@ class CartProvider extends ChangeNotifier {
     final String prodName = productOrItem.name as String;
     String? prodNameEn;
     String? prodNameHi;
+    String? prodDiscType;
+    double prodDiscVal = 0.0;
     try {
       prodNameEn = productOrItem.nameEn as String?;
       prodNameHi = productOrItem.nameHi as String?;
+    } catch (_) {}
+    try {
+      prodDiscType = productOrItem.discountType as String?;
+      prodDiscVal = (productOrItem.discountValue as num?)?.toDouble() ?? 0.0;
     } catch (_) {}
     final double prodPrice = (productOrItem.price as num).toDouble();
     final String prodUnit = productOrItem.unit as String;
@@ -166,6 +184,8 @@ class CartProvider extends ChangeNotifier {
         qty: delta,
         unit: prodUnit,
         icon: prodIcon,
+        discountType: prodDiscVal > 0 ? prodDiscType : null,
+        discountValue: prodDiscVal > 0 ? prodDiscVal : 0.0,
       ));
     }
     try {
@@ -218,6 +238,35 @@ class CartProvider extends ChangeNotifier {
     }
   }
 
+  /// Sets or clears a per-item discount ('percent' | 'amount').
+  void setItemDiscount(
+    String? productId,
+    String name,
+    String? discountType,
+    double discountValue,
+  ) {
+    final index = _lines.indexWhere(
+      (line) => (line.productId != null && line.productId == productId) ||
+          (line.productId == null && line.name.toLowerCase() == name.toLowerCase()),
+    );
+
+    if (index != -1) {
+      if (discountValue <= 0 || (discountType != 'percent' && discountType != 'amount')) {
+        _lines[index] = _lines[index].copyWith(clearDiscount: true);
+      } else {
+        final safeVal = discountType == 'percent'
+            ? discountValue.clamp(0.0, 100.0)
+            : discountValue;
+        _lines[index] = _lines[index].copyWith(
+          discountType: discountType,
+          discountValue: safeVal,
+        );
+      }
+      SoundService.instance.playButtonClick();
+      notifyListeners();
+    }
+  }
+
   void setDiscount(double value) {
     _discount = value < 0 ? 0.0 : value;
     notifyListeners();
@@ -234,7 +283,7 @@ class CartProvider extends ChangeNotifier {
     _lines
       ..clear()
       ..addAll(sale.items.map((item) => item.copyWith()));
-    _discount = sale.discount < 0 ? 0.0 : sale.discount;
+    _discount = sale.billLevelDiscount;
 
     if (resolvedCustomer != null) {
       _customer = resolvedCustomer;

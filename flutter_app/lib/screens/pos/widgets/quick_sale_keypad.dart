@@ -201,7 +201,7 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
 
     return Container(
       color: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       child: Column(
         children: [
           // 🔀 Mode Selector: Rate x Qty VS Direct ₹
@@ -238,13 +238,17 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
                           size: 16,
                           color: _mode == QuickSaleMode.rateQty ? Colors.white : Colors.grey.shade600,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'भाव × वजन (Rate × Qty)',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: _mode == QuickSaleMode.rateQty ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            'भाव × वजन (Rate × Qty)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: _mode == QuickSaleMode.rateQty ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                            ),
                           ),
                         ),
                       ],
@@ -284,13 +288,17 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
                           size: 16,
                           color: _mode == QuickSaleMode.direct ? Colors.white : Colors.grey.shade600,
                         ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'सीधा रुपया (Direct ₹)',
-                          style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.bold,
-                            color: _mode == QuickSaleMode.direct ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            'सीधा रुपया (Direct ₹)',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: _mode == QuickSaleMode.direct ? Colors.white : (isDark ? Colors.white70 : Colors.black87),
+                            ),
                           ),
                         ),
                       ],
@@ -301,11 +309,11 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
             ],
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
 
           // 📟 Display / LCD Section
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: isDark ? const Color(0xFF1E293B) : Colors.white,
               borderRadius: BorderRadius.circular(14),
@@ -353,12 +361,16 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      'भाव (Rate ₹/$_unit)',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: _activeInput == ActiveInput.rate ? const Color(0xFF00875A) : Colors.grey,
+                                    Flexible(
+                                      child: Text(
+                                        'भाव (Rate ₹/$_unit)',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: _activeInput == ActiveInput.rate ? const Color(0xFF00875A) : Colors.grey,
+                                        ),
                                       ),
                                     ),
                                     if (_activeInput == ActiveInput.rate)
@@ -414,12 +426,16 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
                                 Row(
                                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Text(
-                                      'वजन / मात्रा ($_unit)',
-                                      style: TextStyle(
-                                        fontSize: 11,
-                                        fontWeight: FontWeight.bold,
-                                        color: _activeInput == ActiveInput.qty ? const Color(0xFF00875A) : Colors.grey,
+                                    Flexible(
+                                      child: Text(
+                                        'वजन / मात्रा ($_unit)',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.bold,
+                                          color: _activeInput == ActiveInput.qty ? const Color(0xFF00875A) : Colors.grey,
+                                        ),
                                       ),
                                     ),
                                     if (_activeInput == ActiveInput.qty)
@@ -486,23 +502,31 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
                     ),
                   ),
 
-                  const Divider(height: 16),
+                  const Divider(height: 10),
 
                   // Live Math Calculation Result Bar
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'कुल मूल्य (Total Payable):',
-                        style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.grey.shade700, fontWeight: FontWeight.w600),
+                      Flexible(
+                        child: Text(
+                          'कुल मूल्य (Total Payable):',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: isDark ? Colors.white70 : Colors.grey.shade700, fontWeight: FontWeight.w600),
+                        ),
                       ),
-                      Text(
-                        '₹ ${_totalPayable.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF00875A),
-                          fontFamily: 'monospace',
+                      const SizedBox(width: 8),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          '₹ ${_totalPayable.toStringAsFixed(2)}',
+                          style: const TextStyle(
+                            fontSize: 21,
+                            fontWeight: FontWeight.w900,
+                            color: Color(0xFF00875A),
+                            fontFamily: 'monospace',
+                          ),
                         ),
                       ),
                     ],
@@ -560,7 +584,7 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
             ),
           ),
 
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
 
           // 🔢 Keypad Grid
           Expanded(
@@ -584,7 +608,7 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
 
                     // Row 2: 4, 5, 6, Clear (X)
                     Expanded(
@@ -602,7 +626,7 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 5),
 
                     // Row 3 & 4: Left 3 cols (1 2 3, 0 00 .) & Right 1 col (Add Item Button)
                     Expanded(
@@ -623,7 +647,7 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
                                     ],
                                   ),
                                 ),
-                                const SizedBox(height: 6),
+                                const SizedBox(height: 5),
                                 // 0, 00, .
                                 Expanded(
                                   child: Row(
@@ -657,24 +681,24 @@ class _QuickSaleKeypadState extends State<QuickSaleKeypad> {
                                   child: Column(
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     children: [
-                                      const Icon(Icons.add_shopping_cart_rounded, color: Colors.white, size: 26),
-                                      const SizedBox(height: 6),
+                                      const Icon(Icons.add_shopping_cart_rounded, color: Colors.white, size: 22),
+                                      const SizedBox(height: 4),
                                       const Text(
                                         'बिल में जोड़ें',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           color: Colors.white,
                                           fontWeight: FontWeight.w900,
-                                          fontSize: 13,
+                                          fontSize: 12,
                                         ),
                                       ),
-                                      const SizedBox(height: 2),
+                                      const SizedBox(height: 1),
                                       Text(
                                         '(Add Item)',
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           color: Colors.white.withValues(alpha: 0.8),
-                                          fontSize: 10,
+                                          fontSize: 9.5,
                                           fontWeight: FontWeight.bold,
                                         ),
                                       ),

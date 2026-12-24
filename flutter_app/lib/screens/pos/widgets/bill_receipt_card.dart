@@ -434,6 +434,8 @@ class BillReceiptCard extends StatelessWidget {
           ...items.map((item) {
             final qtyStr = item.qty % 1 == 0 ? item.qty.toInt().toString() : item.qty.toStringAsFixed(2);
             final priceStr = item.price % 1 == 0 ? item.price.toInt().toString() : item.price.toStringAsFixed(2);
+            final grossStr = item.grossTotal % 1 == 0 ? item.grossTotal.toInt().toString() : item.grossTotal.toStringAsFixed(2);
+            final discAmtStr = item.discountAmount % 1 == 0 ? item.discountAmount.toInt().toString() : item.discountAmount.toStringAsFixed(2);
             final totStr = item.total % 1 == 0 ? item.total.toInt().toString() : item.total.toStringAsFixed(2);
 
             return Padding(
@@ -481,17 +483,55 @@ class BillReceiptCard extends StatelessWidget {
                       Expanded(
                         flex: 3,
                         child: Text(
-                          totStr,
+                          item.hasDiscount ? grossStr : totStr,
                           textAlign: TextAlign.right,
                           style: TextStyle(
                             fontSize: 13.5 * scale,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: item.hasDiscount ? FontWeight.w600 : FontWeight.w800,
                             color: Colors.black,
                           ),
                         ),
                       ),
                     ],
                   ),
+                  if (item.hasDiscount) ...[
+                    SizedBox(height: 1 * scale),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Flexible(
+                          flex: 2,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '  Disc (${item.discountRuleLabel}): -Rs $discAmtStr',
+                              style: TextStyle(
+                                fontSize: 11.5 * scale,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.black87,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerRight,
+                            child: Text(
+                              'Rs $totStr',
+                              style: TextStyle(
+                                fontSize: 12.5 * scale,
+                                fontWeight: FontWeight.w900,
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             );
@@ -538,36 +578,114 @@ class BillReceiptCard extends StatelessWidget {
           ),
 
           if (discount > 0) ...[
-            SizedBox(height: 2 * scale),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Flexible(
-                  child: Text(
-                    'Discount :',
-                    style: TextStyle(
-                      fontSize: 13.0 * scale,
-                      fontWeight: FontWeight.w600,
-                      color: Colors.black,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 6),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerRight,
-                    child: Text(
-                      '- Rs ${discount.toStringAsFixed(2)}',
-                      style: TextStyle(
-                        fontSize: 13.0 * scale,
-                        fontWeight: FontWeight.w700,
-                        color: Colors.black,
+            Builder(
+              builder: (_) {
+                final itemDiscSum = items.fold(0.0, (s, i) => s + i.discountAmount);
+                final extraDisc = (discount - itemDiscSum) > 0.004 ? (discount - itemDiscSum) : 0.0;
+                return Column(
+                  children: [
+                    if (itemDiscSum > 0.004) ...[
+                      SizedBox(height: 2 * scale),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Item Discount :',
+                              style: TextStyle(
+                                fontSize: 12.5 * scale,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                '- Rs ${itemDiscSum.toStringAsFixed(2)}',
+                                style: TextStyle(
+                                  fontSize: 12.5 * scale,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
-                  ),
-                ),
-              ],
+                    ],
+                    if (extraDisc > 0.004) ...[
+                      SizedBox(height: 2 * scale),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              itemDiscSum > 0.004 ? 'Extra Discount :' : 'Discount :',
+                              style: TextStyle(
+                                fontSize: 12.5 * scale,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                '- Rs ${extraDisc.toStringAsFixed(2)}',
+                                style: TextStyle(
+                                  fontSize: 12.5 * scale,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (itemDiscSum > 0.004 && extraDisc > 0.004) ...[
+                      SizedBox(height: 2 * scale),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Total Discount :',
+                              style: TextStyle(
+                                fontSize: 13.0 * scale,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.black,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                '- Rs ${discount.toStringAsFixed(2)}',
+                                style: TextStyle(
+                                  fontSize: 13.0 * scale,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.black,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                );
+              },
             ),
           ],
 

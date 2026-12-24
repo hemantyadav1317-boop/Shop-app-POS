@@ -19,6 +19,8 @@ class Product {
   final String? imageUrl;
   final String? icon; // Emoji icon (e.g. 🍎, 🥔)
   final String? tag; // Product badge/batch (e.g. 'ताजा', 'बेस्टसेलर', 'New Arrival')
+  final String? discountType; // Optional default scheme: 'percent' | 'amount'
+  final double discountValue; // e.g. 10 for 10% or 10 for ₹10
   final bool isActive;
 
   Product({
@@ -40,10 +42,23 @@ class Product {
     this.imageUrl,
     this.icon,
     this.tag,
+    this.discountType,
+    this.discountValue = 0.0,
     this.isActive = true,
   });
 
   bool get isLowStock => stock <= lowStockAt;
+
+  bool get hasDiscount =>
+      discountValue > 0 && (discountType == 'percent' || discountType == 'amount');
+
+  String get discountBadgeText {
+    if (!hasDiscount) return '';
+    final valStr = discountValue % 1 == 0
+        ? discountValue.toInt().toString()
+        : discountValue.toStringAsFixed(1);
+    return discountType == 'percent' ? '$valStr% OFF' : '₹$valStr OFF';
+  }
 
   /// Returns localized product name based on current locale.
   /// Eliminates bilingual parenthetical strings (e.g. "स्ट्रॉबेरी (Strawberry)").
@@ -260,11 +275,39 @@ class Product {
   factory Product.fromJson(Map<String, dynamic> json) {
     String? rawTag = json['tag'] as String? ?? json['badge'] as String? ?? json['batch'] as String?;
     String? rawSku = json['sku'] as String?;
-    if ((rawTag == null || rawTag.isEmpty) && rawSku != null && rawSku.contains('TAG:')) {
-      final parts = rawSku.split('TAG:');
-      rawTag = parts.last.trim();
-      rawSku = parts.first.replaceAll('|', '').trim();
-      if (rawSku.isEmpty) rawSku = null;
+    String? rawDiscountType = json['discount_type'] as String?;
+    double rawDiscountValue = (json['discount_value'] as num?)?.toDouble() ?? 0.0;
+
+    // Parse packed metadata tokens from sku (e.g. "SKU123|DISC:p:10|TAG:Fresh")
+    if (rawSku != null && (rawSku.contains('TAG:') || rawSku.contains('DISC:'))) {
+      final cleanParts = <String>[];
+      for (final seg in rawSku.split('|')) {
+        final trimmed = seg.trim();
+        if (trimmed.isEmpty) continue;
+        if (trimmed.startsWith('TAG:')) {
+          if (rawTag == null || rawTag.isEmpty) {
+            rawTag = trimmed.substring(4).trim();
+          }
+        } else if (trimmed.startsWith('DISC:')) {
+          final dParts = trimmed.substring(5).split(':');
+          if (dParts.length == 2 && rawDiscountValue <= 0) {
+            final t = dParts[0].trim().toLowerCase();
+            final v = double.tryParse(dParts[1].trim()) ?? 0.0;
+            if (v > 0 && (t == 'p' || t == 'a')) {
+              rawDiscountType = t == 'p' ? 'percent' : 'amount';
+              rawDiscountValue = v;
+            }
+          }
+        } else {
+          cleanParts.add(trimmed);
+        }
+      }
+      rawSku = cleanParts.isEmpty ? null : cleanParts.join('|');
+    }
+
+    if (rawDiscountValue <= 0 || (rawDiscountType != 'percent' && rawDiscountType != 'amount')) {
+      rawDiscountType = null;
+      rawDiscountValue = 0.0;
     }
 
     return Product(
@@ -286,6 +329,8 @@ class Product {
       imageUrl: json['image_url'] as String?,
       icon: json['icon'] as String?,
       tag: rawTag,
+      discountType: rawDiscountType,
+      discountValue: rawDiscountValue,
       isActive: json['is_active'] as bool? ?? true,
     );
   }
@@ -313,15 +358,20 @@ class Product {
       'image_url': imageUrl,
       'icon': icon,
       'tag': tag,
+      if (hasDiscount) 'discount_type': discountType,
+      if (hasDiscount) 'discount_value': discountValue,
       'is_active': isActive,
     };
   }
 
   Map<String, dynamic> toSupabaseJson() {
     final isValidUuid = RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$').hasMatch(id);
-    final combinedSku = (tag != null && tag!.trim().isNotEmpty)
-        ? ((sku != null && sku!.trim().isNotEmpty) ? '${sku!.trim()}|TAG:${tag!.trim()}' : 'TAG:${tag!.trim()}')
-        : sku;
+    final skuParts = <String>[
+      if (sku != null && sku!.trim().isNotEmpty) sku!.trim(),
+      if (hasDiscount) 'DISC:${discountType == 'percent' ? 'p' : 'a'}:$discountValue',
+      if (tag != null && tag!.trim().isNotEmpty) 'TAG:${tag!.trim()}',
+    ];
+    final combinedSku = skuParts.isEmpty ? null : skuParts.join('|');
 
     return {
       if (isValidUuid) 'id': id,
@@ -362,6 +412,9 @@ class Product {
     String? imageUrl,
     String? icon,
     String? tag,
+    String? discountType,
+    double? discountValue,
+    bool clearDiscount = false,
     bool? isActive,
   }) {
     return Product(
@@ -383,6 +436,8 @@ class Product {
       imageUrl: imageUrl ?? this.imageUrl,
       icon: icon ?? this.icon,
       tag: tag ?? this.tag,
+      discountType: clearDiscount ? null : (discountType ?? this.discountType),
+      discountValue: clearDiscount ? 0.0 : (discountValue ?? this.discountValue),
       isActive: isActive ?? this.isActive,
     );
   }

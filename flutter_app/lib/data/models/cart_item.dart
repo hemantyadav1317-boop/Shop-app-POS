@@ -6,10 +6,12 @@ class CartItem {
   final String? nameEn;
   final String? nameHi;
   final String unit; // 'kg', 'pc', etc.
-  final double price; // Rate per unit
+  final double price; // Rate per unit (before discount)
   final double qty;
   final String? imageUrl;
   final String? icon;
+  final String? discountType; // 'percent' | 'amount' | null
+  final double discountValue; // e.g. 10 for 10% or 10 for ₹10
 
   CartItem({
     this.productId,
@@ -21,9 +23,50 @@ class CartItem {
     required this.qty,
     this.imageUrl,
     this.icon,
+    this.discountType,
+    this.discountValue = 0.0,
   });
 
-  double get total => price * qty;
+  /// Line total before discount (Rate × Qty).
+  double get grossTotal => price * qty;
+
+  /// Effective currency discount for this line, clamped to [0, grossTotal].
+  double get discountAmount {
+    final gross = grossTotal;
+    if (gross <= 0 || discountValue <= 0) return 0.0;
+    final type = discountType?.trim().toLowerCase();
+    double raw;
+    if (type == 'percent' || type == 'p' || type == '%') {
+      raw = gross * (discountValue.clamp(0.0, 100.0) / 100.0);
+    } else if (type == 'amount' || type == 'a' || type == 'rs' || type == 'flat') {
+      raw = discountValue;
+    } else {
+      return 0.0;
+    }
+    final clamped = raw.clamp(0.0, gross);
+    return (clamped * 100).roundToDouble() / 100.0;
+  }
+
+  bool get hasDiscount => discountAmount > 0.004;
+
+  /// Net payable line total after per-item discount.
+  double get total {
+    final net = grossTotal - discountAmount;
+    return net > 0 ? net : 0.0;
+  }
+
+  /// Compact display string for the item's discount rule (e.g. "10%" or "₹15").
+  String get discountRuleLabel {
+    if (discountValue <= 0) return '';
+    final valStr = discountValue % 1 == 0
+        ? discountValue.toInt().toString()
+        : discountValue.toStringAsFixed(2);
+    final type = discountType?.trim().toLowerCase();
+    if (type == 'percent' || type == 'p' || type == '%') {
+      return '$valStr%';
+    }
+    return '₹$valStr';
+  }
 
   /// Returns localized item name based on current locale.
   /// Eliminates bilingual parenthetical strings (e.g. "स्ट्रॉबेरी (Strawberry)").
@@ -82,10 +125,14 @@ class CartItem {
       'qty': qty,
       'image_url': imageUrl,
       'icon': icon,
+      if (discountType != null && discountValue > 0) 'discount_type': discountType,
+      if (discountValue > 0) 'discount_value': discountValue,
     };
   }
 
   factory CartItem.fromJson(Map<String, dynamic> json) {
+    final rawType = json['discount_type'] as String?;
+    final rawVal = (json['discount_value'] as num?)?.toDouble() ?? 0.0;
     return CartItem(
       productId: json['product_id'] as String?,
       name: json['name'] as String,
@@ -96,6 +143,8 @@ class CartItem {
       qty: (json['qty'] as num).toDouble(),
       imageUrl: json['image_url'] as String?,
       icon: json['icon'] as String?,
+      discountType: rawVal > 0 ? rawType : null,
+      discountValue: rawVal > 0 ? rawVal : 0.0,
     );
   }
 
@@ -109,6 +158,9 @@ class CartItem {
     double? qty,
     String? imageUrl,
     String? icon,
+    String? discountType,
+    double? discountValue,
+    bool clearDiscount = false,
   }) {
     return CartItem(
       productId: productId ?? this.productId,
@@ -120,6 +172,8 @@ class CartItem {
       qty: qty ?? this.qty,
       imageUrl: imageUrl ?? this.imageUrl,
       icon: icon ?? this.icon,
+      discountType: clearDiscount ? null : (discountType ?? this.discountType),
+      discountValue: clearDiscount ? 0.0 : (discountValue ?? this.discountValue),
     );
   }
 }

@@ -176,10 +176,22 @@ class BluetoothPrinterService {
           bytes += generator.row([
             PosColumn(text: item.name, width: 6),
             PosColumn(text: '${item.qty}', width: 2, styles: const PosStyles(align: PosAlign.right)),
-            PosColumn(text: '₹${item.price * item.qty}', width: 4, styles: const PosStyles(align: PosAlign.right)),
+            PosColumn(text: 'Rs ${item.grossTotal.toStringAsFixed(2)}', width: 4, styles: const PosStyles(align: PosAlign.right)),
           ]);
+          if (item.hasDiscount) {
+            bytes += generator.row([
+              PosColumn(text: '  Disc (${item.discountRuleLabel})', width: 8),
+              PosColumn(text: '-Rs ${item.discountAmount.toStringAsFixed(2)}', width: 4, styles: const PosStyles(align: PosAlign.right)),
+            ]);
+          }
         }
         bytes += generator.hr();
+        if (sale.discount > 0) {
+          bytes += generator.row([
+            PosColumn(text: 'Discount', width: 6),
+            PosColumn(text: '-Rs ${sale.discount.toStringAsFixed(2)}', width: 6, styles: const PosStyles(align: PosAlign.right)),
+          ]);
+        }
 
         bytes += generator.row([
           PosColumn(text: 'TOTAL', width: 6, styles: const PosStyles(bold: true, height: PosTextSize.size2)),

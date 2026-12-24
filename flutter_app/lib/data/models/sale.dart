@@ -66,6 +66,14 @@ class Sale {
   bool get isEdited => editCount > 0;
   String get editedTagText => editCount > 0 ? 'Edited ($editCount)' : '';
 
+  /// Sum of per-item discounts across all line items in this sale.
+  double get itemsDiscountTotal =>
+      PaymentQrHelper.round2(items.fold(0.0, (s, i) => s + i.discountAmount));
+
+  /// Extra overall bill-level discount beyond per-item discounts.
+  double get billLevelDiscount =>
+      PaymentQrHelper.round2(math.max(0.0, discount - itemsDiscountTotal));
+
   /// Remaining UPI-only payable amount (strictly excludes Cash & Credit).
   double get effectiveUpiPayable {
     final mode = paymentMode.trim().toLowerCase();
@@ -114,6 +122,20 @@ class Sale {
   /// Structured payment metadata encoded into public.sales.note so existing
   /// Supabase RPCs persist breakdown, verification & remaining UPI state cleanly.
   String get encodedNote {
+    final itemDiscounts = <Map<String, dynamic>>[];
+    for (int i = 0; i < items.length; i++) {
+      final it = items[i];
+      if (it.discountValue > 0 && it.discountType != null) {
+        itemDiscounts.add({
+          'i': i,
+          if (it.productId != null && it.productId!.isNotEmpty) 'p': it.productId,
+          'n': it.name,
+          't': it.discountType == 'percent' ? 'p' : 'a',
+          'v': PaymentQrHelper.round2(it.discountValue),
+        });
+      }
+    }
+
     final meta = <String, dynamic>{
       'ps': paymentStatus,
       'cp': PaymentQrHelper.round2(cashPaid),
@@ -125,6 +147,7 @@ class Sale {
         'vs': verificationSource,
       if (clientRef != null && clientRef!.isNotEmpty) 'cref': clientRef,
       if (roundOff.abs() > 0.001) 'ro': PaymentQrHelper.round2(roundOff),
+      if (itemDiscounts.isNotEmpty) 'idisc': itemDiscounts,
       'ca': createdAt.toUtc().toIso8601String(),
       if (editCount > 0) 'ec': editCount,
       if (lastEditedAt != null) 'lea': lastEditedAt!.toUtc().toIso8601String(),
@@ -175,6 +198,51 @@ class Sale {
     final rawNote = json['note'] as String?;
     final meta = _parseMetaFromNote(rawNote);
     final cleanUserNote = _stripMetaFromNote(rawNote);
+
+    // Restore per-item discounts stored in __POS_META__ when items come from
+    // cloud sale_items rows (which do not have discount columns).
+    final rawItemDiscs = meta?['idisc'];
+    if (rawItemDiscs is List && parsedItems.isNotEmpty) {
+      final hasAnyItemDisc = parsedItems.any((it) => it.discountValue > 0);
+      if (!hasAnyItemDisc) {
+        final matchedIndices = <int>{};
+        for (final entry in rawItemDiscs) {
+          if (entry is! Map) continue;
+          final t = (entry['t'] as String?)?.toLowerCase();
+          final v = (entry['v'] as num?)?.toDouble() ?? 0.0;
+          if (v <= 0 || (t != 'p' && t != 'a')) continue;
+          final discType = t == 'p' ? 'percent' : 'amount';
+          final pId = entry['p'] as String?;
+          final name = entry['n'] as String?;
+          final idxHint = (entry['i'] as num?)?.toInt();
+
+          int targetIdx = -1;
+          if (pId != null && pId.isNotEmpty) {
+            targetIdx = parsedItems.indexWhere(
+              (it) => !matchedIndices.contains(parsedItems.indexOf(it)) && it.productId == pId,
+            );
+          }
+          if (targetIdx == -1 && name != null && name.isNotEmpty) {
+            for (int k = 0; k < parsedItems.length; k++) {
+              if (!matchedIndices.contains(k) && parsedItems[k].name == name) {
+                targetIdx = k;
+                break;
+              }
+            }
+          }
+          if (targetIdx == -1 && idxHint != null && idxHint >= 0 && idxHint < parsedItems.length && !matchedIndices.contains(idxHint)) {
+            targetIdx = idxHint;
+          }
+          if (targetIdx != -1) {
+            matchedIndices.add(targetIdx);
+            parsedItems[targetIdx] = parsedItems[targetIdx].copyWith(
+              discountType: discType,
+              discountValue: v,
+            );
+          }
+        }
+      }
+    }
 
     final String status = (json['payment_status'] as String?) ??
         (meta?['ps'] as String?) ??

@@ -36,9 +36,11 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
   late final TextEditingController _purchasePriceCtrl;
   late final TextEditingController _stockCtrl;
   late final TextEditingController _lowStockCtrl;
+  late final TextEditingController _discountCtrl;
 
   late String _unit;
   late String _icon;
+  String? _discountType; // 'percent' | 'amount'
   String? _imageUrl;
   String? _selectedCategory;
   final ImagePicker _picker = ImagePicker();
@@ -56,6 +58,12 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
     _purchasePriceCtrl = TextEditingController(text: p?.purchasePrice?.toString() ?? '');
     _stockCtrl = TextEditingController(text: p != null ? p.stock.toString() : '0');
     _lowStockCtrl = TextEditingController(text: p != null ? p.lowStockAt.toString() : '5');
+    _discountType = p?.discountType ?? 'percent';
+    _discountCtrl = TextEditingController(
+      text: (p != null && p.discountValue > 0)
+          ? (p.discountValue % 1 == 0 ? p.discountValue.toInt().toString() : p.discountValue.toString())
+          : '',
+    );
     _unit = p?.unit ?? 'kg';
     _icon = p?.icon ?? '📦';
     _imageUrl = p?.imageUrl;
@@ -80,6 +88,7 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
     _purchasePriceCtrl.dispose();
     _stockCtrl.dispose();
     _lowStockCtrl.dispose();
+    _discountCtrl.dispose();
     super.dispose();
   }
 
@@ -223,6 +232,12 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
           RegExp(r'^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$')
               .hasMatch(existingId);
 
+      final rawDiscVal = double.tryParse(_discountCtrl.text.trim()) ?? 0.0;
+      final effectiveDiscType = rawDiscVal > 0 ? (_discountType ?? 'percent') : null;
+      final effectiveDiscVal = rawDiscVal > 0
+          ? (effectiveDiscType == 'percent' ? rawDiscVal.clamp(0.0, 100.0) : rawDiscVal)
+          : 0.0;
+
       final prod = Product(
         id: hasValidUuid ? existingId : const Uuid().v4(),
         shopId: shop.id,
@@ -237,6 +252,10 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
         lowStockAt: double.tryParse(_lowStockCtrl.text) ?? 5.0,
         imageUrl: _imageUrl,
         icon: _icon,
+        tag: widget.existing?.tag,
+        sku: widget.existing?.sku,
+        discountType: effectiveDiscType,
+        discountValue: effectiveDiscVal,
       );
 
       final provider = context.read<ProductProvider>();
@@ -547,6 +566,101 @@ class _AddEditProductScreenState extends State<AddEditProductScreen> {
                       ),
                     ),
                   ],
+
+                  const SizedBox(height: 12),
+
+                  // 🏷️ Optional Default Product Discount / Scheme (% or ₹)
+                  Builder(
+                    builder: (_) {
+                      final discVal = double.tryParse(_discountCtrl.text.trim()) ?? 0.0;
+                      final discType = _discountType ?? 'percent';
+                      final offAmt = discVal <= 0 || saleVal <= 0
+                          ? 0.0
+                          : (discType == 'percent'
+                              ? saleVal * (discVal.clamp(0.0, 100.0) / 100.0)
+                              : discVal.clamp(0.0, saleVal));
+                      final netPrice = (saleVal - offAmt).clamp(0.0, double.infinity);
+
+                      return Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: discVal > 0
+                              ? const Color(0xFFF97316).withValues(alpha: 0.08)
+                              : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(
+                            color: discVal > 0
+                                ? const Color(0xFFF97316).withValues(alpha: 0.45)
+                                : (isDark ? const Color(0xFF334155) : Colors.grey.shade300),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.local_offer_rounded, size: 15, color: discVal > 0 ? const Color(0xFFEA580C) : Colors.grey),
+                                const SizedBox(width: 6),
+                                const Expanded(
+                                  child: Text(
+                                    'ऑफर / छूट (Optional Product Discount)',
+                                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _discountCtrl,
+                                    inputFormatters: [PosNumberSoundFormatter()],
+                                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                    decoration: InputDecoration(
+                                      labelText: discType == 'percent' ? 'छूट (%)' : 'छूट (₹/$_unit)',
+                                      hintText: '0',
+                                      prefixText: discType == 'amount' ? '₹ ' : null,
+                                      suffixText: discType == 'percent' ? '%' : null,
+                                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                      contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+                                      isDense: true,
+                                    ),
+                                    onChanged: (_) => setState(() {}),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                ToggleButtons(
+                                  isSelected: [discType == 'percent', discType == 'amount'],
+                                  onPressed: (idx) {
+                                    SoundService.instance.playClick();
+                                    setState(() {
+                                      _discountType = idx == 0 ? 'percent' : 'amount';
+                                    });
+                                  },
+                                  borderRadius: BorderRadius.circular(10),
+                                  selectedColor: Colors.white,
+                                  fillColor: const Color(0xFFEA580C),
+                                  constraints: const BoxConstraints(minWidth: 42, minHeight: 38),
+                                  children: const [
+                                    Text('%', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                    Text('₹', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            if (discVal > 0 && saleVal > 0) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                'बिल में auto-apply: ₹${saleVal.toStringAsFixed(2)} − ₹${offAmt.toStringAsFixed(2)} = ₹${netPrice.toStringAsFixed(2)} / $_unit',
+                                style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold, color: Color(0xFFEA580C)),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
                 ],
               ),
             ),

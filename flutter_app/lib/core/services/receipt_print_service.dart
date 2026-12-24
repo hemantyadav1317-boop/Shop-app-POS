@@ -171,6 +171,11 @@ class ReceiptPrintService {
                           children: [
                             pw.Text(item.name, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
                             pw.Text('₹${item.price.toStringAsFixed(2)} / ${item.unit}', style: const pw.TextStyle(fontSize: 6.5)),
+                            if (item.hasDiscount)
+                              pw.Text(
+                                'Disc (${item.discountRuleLabel}): -₹${item.discountAmount.toStringAsFixed(2)}',
+                                style: pw.TextStyle(fontSize: 6.5, fontWeight: pw.FontWeight.bold),
+                              ),
                           ],
                         ),
                       ),
@@ -180,7 +185,14 @@ class ReceiptPrintService {
                       ),
                       pw.Expanded(
                         flex: 2,
-                        child: pw.Text('₹${item.total.toStringAsFixed(2)}', textAlign: pw.TextAlign.right, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                        child: pw.Column(
+                          crossAxisAlignment: pw.CrossAxisAlignment.end,
+                          children: [
+                            if (item.hasDiscount)
+                              pw.Text('₹${item.grossTotal.toStringAsFixed(2)}', style: const pw.TextStyle(fontSize: 6.5)),
+                            pw.Text('₹${item.total.toStringAsFixed(2)}', textAlign: pw.TextAlign.right, style: pw.TextStyle(fontSize: 8, fontWeight: pw.FontWeight.bold)),
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -197,12 +209,20 @@ class ReceiptPrintService {
                     pw.Text('₹${sale.subtotal.toStringAsFixed(2)}', style: const pw.TextStyle(fontSize: 8)),
                   ],
                 ),
-              if (sale.discount > 0)
+              if (sale.itemsDiscountTotal > 0.004)
                 pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
-                    pw.Text('Discount:', style: const pw.TextStyle(fontSize: 8)),
-                    pw.Text('-₹${sale.discount.toStringAsFixed(2)}', style: const pw.TextStyle(fontSize: 8)),
+                    pw.Text('Item Discount:', style: const pw.TextStyle(fontSize: 8)),
+                    pw.Text('-₹${sale.itemsDiscountTotal.toStringAsFixed(2)}', style: const pw.TextStyle(fontSize: 8)),
+                  ],
+                ),
+              if (sale.billLevelDiscount > 0.004)
+                pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text(sale.itemsDiscountTotal > 0.004 ? 'Extra Discount:' : 'Discount:', style: const pw.TextStyle(fontSize: 8)),
+                    pw.Text('-₹${sale.billLevelDiscount.toStringAsFixed(2)}', style: const pw.TextStyle(fontSize: 8)),
                   ],
                 ),
               if (sale.roundOff.abs() > 0.001)
@@ -527,12 +547,21 @@ class ReceiptPrintService {
     sb.writeln('*आइटम्स (Items):*');
     for (int i = 0; i < sale.items.length; i++) {
       final it = sale.items[i];
-      sb.writeln('${i + 1}. ${it.name} - ${it.qty} ${it.unit} x ₹${it.price.toStringAsFixed(0)} = ₹${it.total.toStringAsFixed(0)}');
+      if (it.hasDiscount) {
+        sb.writeln(
+          '${i + 1}. ${it.name} - ${it.qty} ${it.unit} x ₹${it.price.toStringAsFixed(0)} = ₹${it.grossTotal.toStringAsFixed(2)}\n   छूट (${it.discountRuleLabel}): -₹${it.discountAmount.toStringAsFixed(2)} → ₹${it.total.toStringAsFixed(2)}',
+        );
+      } else {
+        sb.writeln('${i + 1}. ${it.name} - ${it.qty} ${it.unit} x ₹${it.price.toStringAsFixed(0)} = ₹${it.total.toStringAsFixed(0)}');
+      }
     }
     sb.writeln('--------------------------------');
     sb.writeln('कुल राशि (Subtotal): ₹${sale.subtotal.toStringAsFixed(2)}');
-    if (sale.discount > 0) {
-      sb.writeln('छूट (Discount): -₹${sale.discount.toStringAsFixed(2)}');
+    if (sale.itemsDiscountTotal > 0.004) {
+      sb.writeln('आइटम छूट (Item Disc): -₹${sale.itemsDiscountTotal.toStringAsFixed(2)}');
+    }
+    if (sale.billLevelDiscount > 0.004) {
+      sb.writeln('${sale.itemsDiscountTotal > 0.004 ? 'अतिरिक्त छूट (Extra Disc)' : 'छूट (Discount)'}: -₹${sale.billLevelDiscount.toStringAsFixed(2)}');
     }
     if (sale.roundOff.abs() > 0.001) {
       sb.writeln('राउंड ऑफ (Round Off): ${sale.roundOff >= 0 ? '+' : '-'}₹${sale.roundOff.abs().toStringAsFixed(2)}');

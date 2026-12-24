@@ -274,6 +274,183 @@ class _CartPanelState extends State<CartPanel> {
     );
   }
 
+  void _showEditItemDiscountDialog(BuildContext context, CartItem item, CartProvider cart) {
+    SoundService.instance.playButtonClick();
+    final localeCode = Provider.of<LocaleProvider>(context, listen: false).localeCode;
+    String discType = (item.discountType == 'amount') ? 'amount' : 'percent';
+    final discCtrl = TextEditingController(
+      text: item.discountValue > 0
+          ? (item.discountValue % 1 == 0
+              ? item.discountValue.toInt().toString()
+              : item.discountValue.toStringAsFixed(2))
+          : '',
+    );
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final rawVal = double.tryParse(discCtrl.text.trim()) ?? 0.0;
+          final gross = item.grossTotal;
+          final previewOff = rawVal <= 0
+              ? 0.0
+              : (discType == 'percent'
+                  ? gross * (rawVal.clamp(0.0, 100.0) / 100.0)
+                  : rawVal.clamp(0.0, gross));
+          final previewNet = (gross - previewOff).clamp(0.0, gross);
+          final presets = discType == 'percent'
+              ? [5.0, 10.0, 15.0, 20.0]
+              : [5.0, 10.0, 20.0, 50.0];
+
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            title: Row(
+              children: const [
+                Icon(Icons.local_offer_rounded, color: Color(0xFFEA580C), size: 22),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'आइटम छूट (Item Discount)',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+                  ),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    item.localizedName(localeCode),
+                    style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                  ),
+                  Text(
+                    '${item.qty % 1 == 0 ? item.qty.toInt() : item.qty.toStringAsFixed(2)} ${item.unit} × ₹${item.price.toStringAsFixed(item.price % 1 == 0 ? 0 : 2)} = ₹${gross.toStringAsFixed(2)}',
+                    style: const TextStyle(fontSize: 12, color: Colors.grey),
+                  ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: discCtrl,
+                          autofocus: true,
+                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                          decoration: InputDecoration(
+                            labelText: discType == 'percent' ? 'छूट (%)' : 'छूट (₹)',
+                            prefixText: discType == 'amount' ? '₹ ' : null,
+                            suffixText: discType == 'percent' ? '%' : null,
+                            border: const OutlineInputBorder(),
+                            isDense: true,
+                          ),
+                          onChanged: (_) => setDlgState(() {}),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      ToggleButtons(
+                        isSelected: [discType == 'percent', discType == 'amount'],
+                        onPressed: (idx) {
+                          SoundService.instance.playClick();
+                          setDlgState(() {
+                            discType = idx == 0 ? 'percent' : 'amount';
+                          });
+                        },
+                        borderRadius: BorderRadius.circular(8),
+                        selectedColor: Colors.white,
+                        fillColor: const Color(0xFFEA580C),
+                        constraints: const BoxConstraints(minWidth: 42, minHeight: 40),
+                        children: const [
+                          Text('%', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                          Text('₹', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                        ],
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: presets.map((p) {
+                      final label = discType == 'percent' ? '${p.toInt()}%' : '₹${p.toInt()}';
+                      return ActionChip(
+                        label: Text(label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.bold)),
+                        onPressed: () {
+                          SoundService.instance.playClick();
+                          discCtrl.text = p.toInt().toString();
+                          setDlgState(() {});
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEA580C).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Column(
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('छूट (Discount):', style: TextStyle(fontSize: 12)),
+                            Text(
+                              '-₹${previewOff.toStringAsFixed(2)}',
+                              style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: Color(0xFFEA580C)),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 2),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text('नया कुल (After Disc):', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold)),
+                            Text(
+                              '₹${previewNet.toStringAsFixed(2)}',
+                              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: Color(0xFF00875A)),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  cart.setItemDiscount(item.productId, item.name, null, 0.0);
+                  Navigator.pop(ctx);
+                },
+                child: const Text('हटाएं (0)', style: TextStyle(color: AppColors.error)),
+              ),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFEA580C),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                ),
+                onPressed: () {
+                  final v = double.tryParse(discCtrl.text.trim()) ?? 0.0;
+                  cart.setItemDiscount(item.productId, item.name, discType, v);
+                  Navigator.pop(ctx);
+                },
+                child: const Text('Apply'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   void _showAddCustomerDialog(BuildContext context) {
     final nameCtrl = TextEditingController();
     final phoneCtrl = TextEditingController();
@@ -581,25 +758,71 @@ class _CartPanelState extends State<CartPanel> {
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                   const SizedBox(height: 2),
-                                  // Editable Rate with pencil icon
-                                  InkWell(
-                                    onTap: () => _showEditRateDialog(context, item, cart),
-                                    borderRadius: BorderRadius.circular(4),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          '₹${item.price.toStringAsFixed(item.price % 1 == 0 ? 0 : 2)}/${item.unit}',
-                                          style: TextStyle(
-                                            fontSize: 11.5,
-                                            fontWeight: FontWeight.w600,
-                                            color: isDark ? Colors.white70 : Colors.black87,
+                                  // Editable Rate with pencil icon + Per-Item Discount chip
+                                  Wrap(
+                                    spacing: 6,
+                                    runSpacing: 3,
+                                    crossAxisAlignment: WrapCrossAlignment.center,
+                                    children: [
+                                      InkWell(
+                                        onTap: () => _showEditRateDialog(context, item, cart),
+                                        borderRadius: BorderRadius.circular(4),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              '₹${item.price.toStringAsFixed(item.price % 1 == 0 ? 0 : 2)}/${item.unit}',
+                                              style: TextStyle(
+                                                fontSize: 11.5,
+                                                fontWeight: FontWeight.w600,
+                                                color: isDark ? Colors.white70 : Colors.black87,
+                                              ),
+                                            ),
+                                            const SizedBox(width: 2),
+                                            const Icon(Icons.edit_outlined, size: 11, color: Color(0xFF00875A)),
+                                          ],
+                                        ),
+                                      ),
+                                      InkWell(
+                                        onTap: () => _showEditItemDiscountDialog(context, item, cart),
+                                        borderRadius: BorderRadius.circular(5),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                          decoration: BoxDecoration(
+                                            color: item.hasDiscount
+                                                ? const Color(0xFFEA580C).withValues(alpha: 0.14)
+                                                : (isDark ? const Color(0xFF1E293B) : Colors.grey.shade100),
+                                            borderRadius: BorderRadius.circular(5),
+                                            border: Border.all(
+                                              color: item.hasDiscount
+                                                  ? const Color(0xFFEA580C).withValues(alpha: 0.55)
+                                                  : Colors.grey.withValues(alpha: 0.4),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.local_offer_outlined,
+                                                size: 10,
+                                                color: item.hasDiscount ? const Color(0xFFEA580C) : Colors.grey.shade600,
+                                              ),
+                                              const SizedBox(width: 2.5),
+                                              Text(
+                                                item.hasDiscount
+                                                    ? '${item.discountRuleLabel} (-₹${item.discountAmount.toStringAsFixed(item.discountAmount % 1 == 0 ? 0 : 2)})'
+                                                    : '+ Disc',
+                                                style: TextStyle(
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: item.hasDiscount ? const Color(0xFFEA580C) : Colors.grey.shade600,
+                                                ),
+                                              ),
+                                            ],
                                           ),
                                         ),
-                                        const SizedBox(width: 3),
-                                        const Icon(Icons.edit_outlined, size: 12, color: Color(0xFF00875A)),
-                                      ],
-                                    ),
+                                      ),
+                                    ],
                                   ),
                                 ],
                               ),
@@ -669,9 +892,28 @@ class _CartPanelState extends State<CartPanel> {
                               ],
                             ),
                             const SizedBox(width: 8),
-                            Text(
-                              CurrencyFormatter.format(item.total),
-                              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (item.hasDiscount)
+                                  Text(
+                                    CurrencyFormatter.format(item.grossTotal),
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      color: Colors.grey,
+                                      decoration: TextDecoration.lineThrough,
+                                    ),
+                                  ),
+                                Text(
+                                  CurrencyFormatter.format(item.total),
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                    color: item.hasDiscount ? const Color(0xFF00875A) : null,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -722,11 +964,30 @@ class _CartPanelState extends State<CartPanel> {
                   ),
                 ],
               ),
+              if (cart.itemDiscountTotal > 0.004) ...[
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Item Discount:',
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFFEA580C)),
+                    ),
+                    Text(
+                      '-${CurrencyFormatter.format(cart.itemDiscountTotal)}',
+                      style: const TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFFEA580C)),
+                    ),
+                  ],
+                ),
+              ],
               const SizedBox(height: 6),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('Discount:', style: TextStyle(fontSize: 13, color: AppColors.lightTextSecondary)),
+                  Text(
+                    cart.itemDiscountTotal > 0.004 ? 'Extra Bill Discount:' : 'Discount:',
+                    style: const TextStyle(fontSize: 13, color: AppColors.lightTextSecondary),
+                  ),
                   SizedBox(
                     width: 90,
                     height: 32,

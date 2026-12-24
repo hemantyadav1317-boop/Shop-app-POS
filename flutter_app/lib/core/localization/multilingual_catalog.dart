@@ -292,45 +292,95 @@ class MultilingualCatalog {
     },
   };
 
-  /// Keyword matching helper for key lookups
+  /// Exact standalone aliases for catalog keys.
+  /// IMPORTANT: Never use loose substring matching here — otherwise qualified
+  /// product names like "नयी आलू", "पुरानी आलू", "शिमला मिर्च", or "लाल मिर्च"
+  /// get collapsed to generic "आलू" / "हरी मिर्च" on carts and printed bills.
+  static const Map<String, Set<String>> _exactAliases = {
+    'potato': {'potato', 'aloo', 'alu', 'आलू', 'बटाटा'},
+    'onion': {'onion', 'pyaz', 'pyaaz', 'प्याज', 'प्याज़', 'कांदा'},
+    'tomato': {'tomato', 'tamatar', 'टमाटर'},
+    'ginger': {'ginger', 'adrak', 'अदरक', 'आले'},
+    'garlic': {'garlic', 'lahsun', 'lasun', 'लहसुन', 'लसूण'},
+    'chilli': {'chilli', 'chili'},
+    'coriander': {'coriander', 'dhaniya', 'dhania', 'धनिया', 'कोथिंबीर'},
+    'spinach': {'spinach', 'palak', 'पालक'},
+    'okra': {'okra', 'ladyfinger', 'lady finger', 'bhindi', 'भिंडी', 'भेंडी'},
+    'apple': {'apple', 'seb', 'सेब', 'सफरचंद'},
+    'banana': {'banana', 'kela', 'केला', 'केळे'},
+    'mango': {'mango', 'aam', 'आम', 'आंबा'},
+    'orange': {'orange', 'santra', 'संतरा', 'संत्री'},
+    'watermelon': {'watermelon', 'tarbooj', 'tarbuj', 'तरबूज', 'कलिंगड'},
+    'papaya': {'papaya', 'papita', 'पपीता', 'पपई'},
+    'strawberry': {'strawberry', 'स्ट्रॉबेरी'},
+    'lemon': {'lemon', 'nimbu', 'neebu', 'नींबू', 'लिंबू'},
+    'cauliflower': {'cauliflower', 'phool gobhi', 'gobhi', 'फूलगोभी', 'फ्लॉवर'},
+    'cabbage': {'cabbage', 'patta gobhi', 'पत्तागोभी', 'कोबी'},
+    'carrot': {'carrot', 'gajar', 'गाजर'},
+    'cucumber': {'cucumber', 'kheera', 'khira', 'खीरा', 'काकडी'},
+    'milk': {'milk', 'doodh', 'dudh', 'दूध'},
+    'curd': {'curd', 'dahi', 'दही'},
+    'paneer': {'paneer', 'पनीर'},
+    'butter': {'butter', 'makhan', 'मक्खन', 'लोणी'},
+    'ghee': {'ghee', 'घी', 'तूप'},
+  };
+
+  static String _normalize(String raw) =>
+      raw.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+
+  /// Matches only exact standalone names (optionally handling exact bilingual
+  /// parentheticals like "आलू (Potato)" where both sides are the exact item).
+  /// Any qualified product name (e.g. "नयी आलू", "शिमला मिर्च", "लाल मिर्च")
+  /// returns null so its full specific name is preserved everywhere.
   static String? _matchKey(String raw) {
-    final lower = raw.trim().toLowerCase();
-    if (lower.contains('potato') || lower.contains('aloo') || lower.contains('आलू') || lower.contains('बटाटा')) return 'potato';
-    if (lower.contains('onion') || lower.contains('pyaz') || lower.contains('प्याज') || lower.contains('कांदा')) return 'onion';
-    if (lower.contains('tomato') || lower.contains('tamatar') || lower.contains('टमाटर')) return 'tomato';
-    if (lower.contains('ginger') || lower.contains('adrak') || lower.contains('अदरक')) return 'ginger';
-    if (lower.contains('garlic') || lower.contains('lahsun') || lower.contains('लहसुन') || lower.contains('लसूण')) return 'garlic';
-    if (lower.contains('chilli') || lower.contains('chili') || lower.contains('mirch') || lower.contains('मिर्च')) return 'chilli';
-    if (lower.contains('coriander') || lower.contains('dhaniya') || lower.contains('धनिया')) return 'coriander';
-    if (lower.contains('spinach') || lower.contains('palak') || lower.contains('पालक')) return 'spinach';
-    if (lower.contains('okra') || lower.contains('ladyfinger') || lower.contains('bhindi') || lower.contains('भिंडी')) return 'okra';
-    if (lower.contains('apple') || lower.contains('seb') || lower.contains('सेब')) return 'apple';
-    if (lower.contains('banana') || lower.contains('kela') || lower.contains('केला')) return 'banana';
-    if (lower.contains('mango') || lower.contains('aam') || lower.contains('आम')) return 'mango';
-    if (lower.contains('orange') || lower.contains('santra') || lower.contains('संतरा')) return 'orange';
-    if (lower.contains('watermelon') || lower.contains('tarbooj') || lower.contains('तरबूज')) return 'watermelon';
-    if (lower.contains('papaya') || lower.contains('papita') || lower.contains('पपीता')) return 'papaya';
-    if (lower.contains('strawberry') || lower.contains('स्ट्रॉबेरी')) return 'strawberry';
-    if (lower.contains('lemon') || lower.contains('nimbu') || lower.contains('नींबू')) return 'lemon';
-    if (lower.contains('cauliflower') || lower.contains('gobhi') || lower.contains('फूलगोभी')) return 'cauliflower';
-    if (lower.contains('cabbage') || lower.contains('पत्तागोभी')) return 'cabbage';
-    if (lower.contains('carrot') || lower.contains('gajar') || lower.contains('गाजर')) return 'carrot';
-    if (lower.contains('cucumber') || lower.contains('kheera') || lower.contains('खीरा')) return 'cucumber';
-    if (lower.contains('milk') || lower.contains('doodh') || lower.contains('दूध')) return 'milk';
-    if (lower.contains('curd') || lower.contains('dahi') || lower.contains('दही')) return 'curd';
-    if (lower.contains('paneer') || lower.contains('पनीर')) return 'paneer';
-    if (lower.contains('butter') || lower.contains('makhan') || lower.contains('मक्खन')) return 'butter';
-    if (lower.contains('ghee') || lower.contains('घी')) return 'ghee';
+    final normalized = _normalize(raw);
+    if (normalized.isEmpty) return null;
+
+    // 1. Direct exact match against the full name
+    for (final entry in _exactAliases.entries) {
+      if (entry.value.contains(normalized)) return entry.key;
+    }
+
+    // 2. Bilingual parenthetical: e.g. "आलू (Potato)" or "Potato (आलू)".
+    // Only match when BOTH parts refer to the SAME generic key; otherwise
+    // keep the specific full name intact (e.g. "लाल आलू (Red Potato)").
+    final parenMatch = RegExp(r'^(.*?)\s*\((.*?)\)\s*$').firstMatch(normalized);
+    if (parenMatch != null) {
+      final p1 = _normalize(parenMatch.group(1) ?? '');
+      final p2 = _normalize(parenMatch.group(2) ?? '');
+      String? k1;
+      String? k2;
+      for (final entry in _exactAliases.entries) {
+        if (entry.value.contains(p1)) k1 = entry.key;
+        if (entry.value.contains(p2)) k2 = entry.key;
+      }
+      if (k1 != null && k1 == k2) return k1;
+    }
+
+    // 3. Also check if any exact regional translation value matches
+    // (Skip 'chilli' so specific varieties like 'हरी मिर्च' / 'Green Chilli' stay verbatim.)
+    for (final entry in produce.entries) {
+      if (entry.key == 'chilli') continue;
+      for (final val in entry.value.values) {
+        if (_normalize(val) == normalized) return entry.key;
+      }
+    }
+
     return null;
   }
 
-  /// Looks up localized produce name for a given produce identifier or raw name.
+  /// Looks up localized produce name ONLY for exact generic standalone names.
   static String? lookup(String name, String localeCode, {String? nameEn, String? nameHi}) {
-    // Try matching by raw name, nameEn, or nameHi
-    final key = _matchKey(name) ?? (nameEn != null ? _matchKey(nameEn) : null) ?? (nameHi != null ? _matchKey(nameHi) : null);
-    if (key == null) return null;
+    // Only match the primary product name first — never overwrite a qualified
+    // display name like "नयी आलू" just because nameEn happens to be "Potato".
+    final primaryKey = _matchKey(name);
+    if (primaryKey == null) {
+      // If name itself contains a qualifier (more than 1 word and not matched above),
+      // keep the user's exact name.
+      return null;
+    }
 
-    final entry = produce[key];
+    final entry = produce[primaryKey];
     if (entry == null) return null;
 
     return entry[localeCode] ?? entry['hi'] ?? entry['en'];
